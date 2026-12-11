@@ -1,12 +1,16 @@
+// ==============================================================================
+// Archivo: src/data/Profiles/Profiles.h
+// Perfiles de jugador y su progreso (nivel máximo desbloqueado).
+// ==============================================================================
 #pragma once
 #include <map>
 #include <string>
 
 // Perfiles y progreso (RF-001, RF-009).
-// DEMO: se guardan en un archivo de texto en la carpeta de datos.
-// Sprint 4: se reemplaza por PerfilRepository / ProgresoRepository sobre SQLite (tablas usuario y progreso).
+// Se guardan en perfiles.txt, en la carpeta de datos (formato nombre|nivel_max).
 std::string dataDir();   // %APPDATA%\Brawlink en Windows, ./data en otros sistemas
 
+// Mapa nombre -> nivel máximo. load()/save() leen y escriben el archivo de perfiles.
 class Profiles {
 public:
     void load();

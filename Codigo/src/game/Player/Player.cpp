@@ -1,8 +1,14 @@
+// ==============================================================================
+// Archivo: src/game/Player/Player.cpp
+// Implementación del jugador: datos de cada ataque, disparo, movimiento, salto,
+// armas, bloqueo, recepción de daño y dibujo con estelas.
+// ==============================================================================
 #include "game/Player/Player.h"
 #include <algorithm>
 #include "core/Assets/Assets.h"
 #include "core/Input/Input.h"
 
+// Nombre de cada arma para el HUD.
 const char* weaponName(WeaponKind w) {
     switch (w) {
     case WeaponKind::Bate: return "BATE";
@@ -12,6 +18,7 @@ const char* weaponName(WeaponKind w) {
     }
 }
 
+// Daño de cada arma (RF-005).
 int weaponDamage(WeaponKind w) {
     switch (w) {
     case WeaponKind::Bate: return 25;      // RF-005
@@ -21,18 +28,23 @@ int weaponDamage(WeaponKind w) {
     }
 }
 
+// El jugador empieza con 100 de vida.
 Player::Player() { hp = maxHp = 100; }
 
+// Rectángulo del cuerpo (donde lo pueden golpear); más bajo si está agachado.
 Rectangle Player::hurtbox() const {
     float h = crouching ? 62.0f : 100.0f;
     return {pos.x - 16, pos.y - h, 32, h};
 }
 
+// Rectángulo del golpe delante del jugador, según el ataque en curso.
 Rectangle Player::hitbox() const {
     float x0 = pos.x + facing * 8.0f, x1 = pos.x + facing * (8.0f + atk.range);
     return {std::min(x0, x1), pos.y + atk.top, std::fabs(x1 - x0), atk.bottom - atk.top};
 }
 
+// Inicia un ataque y define sus datos: duración, ventana activa [a0, a1], daño,
+// alcance, empuje (kb) y aturdimiento.
 void Player::startAttack(AtkType t, World& w) {
     Attack a;
     a.type = t;
@@ -56,6 +68,7 @@ void Player::startAttack(AtkType t, World& w) {
     if (t == AtkType::Shoot) fire(w);
 }
 
+// Dispara una bala con la pistola; sin balas, el arma se descarta (RF-005).
 void Player::fire(World& w) {
     if (ammo <= 0) return;
     Vector2 muzzle{pos.x + facing * 46.0f, pos.y - 74.0f};
@@ -70,6 +83,8 @@ void Player::fire(World& w) {
     }
 }
 
+// Actualiza al jugador cada paso: ataques, movimiento (caminar, correr, saltar,
+// agacharse, bloquear), armas y animación.
 void Player::update(float dt, Input& in, World& w) {
     animT += dt;
     hurtT = std::max(0.0f, hurtT - dt);
@@ -195,6 +210,8 @@ void Player::update(float dt, Input& in, World& w) {
     animate(target, dt, attacking ? 34.0f : 20.0f);
 }
 
+// Recibe un golpe: si bloquea, recibe menos daño (salvo que el pesado rompa el bloqueo);
+// si no, pierde vida, sale empujado y queda invulnerable un momento. Devuelve el daño recibido.
 int Player::takeHit(int dmg, float fromX, bool breaksBlock, float kb, World& w) {
     if (invuln > 0 || !alive()) return 0;
     int dir = fromX < pos.x ? 1 : -1;            // hacia dónde sale empujado
@@ -224,6 +241,7 @@ int Player::takeHit(int dmg, float fromX, bool breaksBlock, float kb, World& w) 
     return dmg;
 }
 
+// Dibuja las estelas, la bufanda, el cuerpo y el arma (parpadea si es invulnerable).
 void Player::draw(float time, bool bt) const {
     for (const auto& g : ghosts) {
         float a = g.life / 0.18f;

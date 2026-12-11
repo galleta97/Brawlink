@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/scenes/MenuScenes/MenuScenes.cpp
+// Implementación de las pantallas de menú: perfiles (login), menú principal, ranking,
+// controles, pausa y resultado.
+// ==============================================================================
 // Pantallas de menú: perfiles (MK-01), menú (MK-02), ranking (MK-06), controles, pausa y resultado.
 #include <algorithm>
 #include <cctype>
@@ -7,10 +12,12 @@
 #include "scenes/Scenes/Scenes.h"
 
 namespace {
+// Ayuda: color con transparencia.
 Color alpha(Color c, float a) { c.a = static_cast<unsigned char>(255 * std::clamp(a, 0.0f, 1.0f)); return c; }
 const Color GREY_TXT{150, 144, 136, 255};
 }
 
+// Dibuja un stickman grande decorativo (con estelas) para los menús.
 void drawBigStickman(const Rig& r, Vector2 hip, float s, Color c, float width, int ghosts, Color ghost) {
     Pose p = buildPose(r, s);
     for (int i = ghosts; i >= 1; --i) {
@@ -20,6 +27,7 @@ void drawBigStickman(const Rig& r, Vector2 hip, float s, Color c, float width, i
     drawPose(worldPose(p, hip, false), c, width, 11 * s);
 }
 
+// Dibuja el logo BRAWLINK inclinado con sombra roja.
 void drawLogo(const Assets& a, float x, float y, float size, float angle) {
     const char* t = "BRAWLINK";
     DrawTextPro(a.title, t, {x + size * 0.05f, y + size * 0.05f}, {0, 0}, angle, size, 0, pal::Ink);
@@ -30,6 +38,7 @@ void drawLogo(const Assets& a, float x, float y, float size, float angle) {
 // =============================================================================
 // MK-01 · Perfiles
 // =============================================================================
+// Entra con el perfil escrito (lo crea si no existe) o como invitado, y va al menú.
 void LoginScene::enter(bool guest) {
     const Assets& a = g_.assets();
     if (guest) {
@@ -43,6 +52,7 @@ void LoginScene::enter(bool guest) {
     g_.scenes().change(std::make_unique<MenuScene>(g_));
 }
 
+// Perfiles: escribir el nombre y elegir Ingresar o Invitado.
 void LoginScene::update(float dt) {
     t_ += dt; err_ = std::max(0.0f, err_ - dt);
     Input& in = g_.input();
@@ -62,6 +72,7 @@ void LoginScene::update(float dt) {
     if (in.keyPressed(KEY_ESCAPE)) g_.quit();
 }
 
+// Dibuja la pantalla de perfiles (MK-01).
 void LoginScene::draw() {
     const Assets& a = g_.assets();
     ClearBackground(Color{24, 23, 22, 255});
@@ -96,15 +107,17 @@ void LoginScene::draw() {
     text(a.bold, "Jugar como invitado (sin ranking)", bx + 30, by + 330, 26, focus_ == 2 ? pal::Cream : GREY_TXT);
     if (focus_ == 2) DrawRectangle(static_cast<int>(bx + 30), static_cast<int>(by + 362), static_cast<int>(textWidth(a.bold, "Jugar como invitado (sin ranking)", 26)), 3, pal::Red);
     text(a.ui, "TAB o flechas cambiar · ENTER aceptar · ESC salir", bx + 30, by + 398, 20, Color{110, 104, 98, 255});
-    text(a.ui, "Contraseña con Argon2id: sprint 4", cfg::W - 20.0f, cfg::H - 30.0f, 18, Color{90, 86, 80, 255}, Align::Right);
+    text(a.ui, std::string("Perfiles locales · ") + cfg::VERSION, cfg::W - 20.0f, cfg::H - 30.0f, 18, Color{90, 86, 80, 255}, Align::Right);
 }
 
 // =============================================================================
 // MK-02 · Menú principal
 // =============================================================================
+// Opciones del menú principal.
 static const char* MENU_ITEMS[] = {"NUEVA PARTIDA", "CONTINUAR", "RANKING", "CONTROLES", "CERRAR SESIÓN", "SALIR"};
 constexpr int MENU_N = 6;
 
+// Menú: moverse entre opciones y elegir (nueva partida, continuar, ranking...).
 void MenuScene::update(float dt) {
     t_ += dt;
     Input& in = g_.input();
@@ -125,6 +138,7 @@ void MenuScene::update(float dt) {
     }
 }
 
+// Dibuja el menú principal (MK-02).
 void MenuScene::draw() {
     const Assets& a = g_.assets();
     ClearBackground(pal::Cream);
@@ -153,6 +167,7 @@ void MenuScene::draw() {
 // =============================================================================
 // MK-06 · Ranking
 // =============================================================================
+// Ranking: cambiar entre global y semanal, o volver.
 void RankingScene::update(float dt) {
     t_ += dt;
     Input& in = g_.input();
@@ -160,6 +175,7 @@ void RankingScene::update(float dt) {
     if (in.pressed(Act::Back) || in.pressed(Act::Confirm)) g_.scenes().change(std::make_unique<MenuScene>(g_));
 }
 
+// Dibuja la tabla del ranking (MK-06).
 void RankingScene::draw() {
     const Assets& a = g_.assets();
     ClearBackground(Color{24, 23, 22, 255});
@@ -201,33 +217,33 @@ void RankingScene::draw() {
 // =============================================================================
 // Controles
 // =============================================================================
+// Controles: volver al menú.
 void ControlsScene::update(float dt) {
     t_ += dt;
     Input& in = g_.input();
     if (in.pressed(Act::Back) || in.pressed(Act::Confirm)) g_.scenes().change(std::make_unique<MenuScene>(g_));
 }
 
+// Dibuja la tabla de controles del teclado.
 void ControlsScene::draw() {
     const Assets& a = g_.assets();
     ClearBackground(pal::Cream);
     fillQuad({0, 0}, {1280, 0}, {1280, 90}, {0, 150}, pal::Red);
     text(a.title, "CONTROLES", 58, 22, 80, pal::Cream);
-    const char* rows[][3] = {
-        {"Moverse", "A / D", "Stick izquierdo"}, {"Correr", "Doble toque A / D", "Stick a fondo"},
-        {"Saltar", "Espacio", "A"}, {"Agacharse (esquiva balas)", "S", "Stick abajo"},
-        {"Puño / atacar con arma", "J", "X"}, {"Patada", "K", "Y"},
-        {"Bloquear", "L (mantener)", "B"}, {"Recoger / soltar arma", "E", "RB"},
-        {"Tiempo bala", "Shift (mantener)", "LT"}, {"Pausa", "Esc", "Start"},
+    const char* rows[][2] = {
+        {"Moverse", "A / D  (o flechas)"}, {"Correr", "Doble toque A / D"},
+        {"Saltar", "Espacio"}, {"Agacharse (esquiva balas)", "S"},
+        {"Puño / atacar con arma", "J"}, {"Patada", "K"},
+        {"Bloquear", "L (mantener)"}, {"Recoger / soltar arma", "E"},
+        {"Tiempo bala", "Shift (mantener)"}, {"Pausa", "Esc / P"},
     };
     text(a.bold, "ACCIÓN", 90, 180, 22, Color{90, 84, 78, 255});
-    text(a.bold, "TECLADO", 560, 180, 22, Color{90, 84, 78, 255});
-    text(a.bold, "MANDO XBOX", 860, 180, 22, Color{90, 84, 78, 255});
+    text(a.bold, "TECLA", 640, 180, 22, Color{90, 84, 78, 255});
     for (int i = 0; i < 10; ++i) {
         float y = 214 + i * 44.0f;
         if (i % 2 == 0) DrawRectangle(70, static_cast<int>(y - 4), 1060, 42, Color{226, 216, 200, 255});
         text(a.bold, rows[i][0], 90, y, 28, pal::Ink);
-        text(a.title, rows[i][1], 560, y - 2, 30, pal::Red);
-        text(a.bold, rows[i][2], 860, y, 28, pal::Ink);
+        text(a.title, rows[i][1], 640, y - 2, 30, pal::Red);
     }
     text(a.ui, "Combo: golpea sin parar; se reinicia tras 1,5 s sin acertar. Multiplicador = 1 + combo / 10.   ESC volver",
          90, cfg::H - 46.0f, 22, Color{90, 84, 78, 255});
@@ -236,6 +252,7 @@ void ControlsScene::draw() {
 // =============================================================================
 // Pausa
 // =============================================================================
+// Pausa: continuar, reiniciar el nivel o salir al menú.
 void PauseScene::update(float dt) {
     (void)dt;
     Input& in = g_.input();
@@ -251,6 +268,7 @@ void PauseScene::update(float dt) {
     }
 }
 
+// Dibuja el menú de pausa encima del nivel.
 void PauseScene::draw() {
     const Assets& a = g_.assets();
     DrawRectangle(0, 0, cfg::W, cfg::H, Color{15, 15, 15, 190});
@@ -268,12 +286,14 @@ void PauseScene::draw() {
 // =============================================================================
 // Resultado del nivel (RF-009)
 // =============================================================================
+// Pantalla de resultado: recibe las estadísticas de la partida.
 ResultScene::ResultScene(Game& g, MatchStats s) : g_(g), s_(s) {
     if (s_.win && s_.level < LEVEL_COUNT) opts_ = {"SIGUIENTE NIVEL", "REPETIR NIVEL", "MENÚ PRINCIPAL"};
     else if (s_.win) opts_ = {"VER RANKING", "REPETIR NIVEL", "MENÚ PRINCIPAL"};
     else opts_ = {"REINTENTAR", "MENÚ PRINCIPAL"};
 }
 
+// Resultado: siguiente nivel, repetir, ver ranking o volver al menú.
 void ResultScene::update(float dt) {
     t_ += dt;
     Input& in = g_.input();
@@ -291,6 +311,7 @@ void ResultScene::update(float dt) {
     }
 }
 
+// Dibuja el resultado: victoria o derrota, puntaje, combo, tiempo y si se guardó.
 void ResultScene::draw() {
     const Assets& a = g_.assets();
     const bool win = s_.win;

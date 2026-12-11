@@ -1,15 +1,20 @@
+// ==============================================================================
+// Archivo: src/game/Level/Level.h
+// Definición de los niveles (plataformas, oleadas, armas, puntaje máximo) y fondos con paralaje.
+// ==============================================================================
 #pragma once
 #include <string>
 #include <vector>
 #include "game/Enemy/Enemy.h"
 #include "game/World/World.h"
 
+// Escenarios: callejón, azotea, dojo y el del jefe Kage.
 enum class Theme { Callejon, Azotea, Dojo, Kage };
 
+// Una oleada: qué tipos de enemigo y cuántos de cada uno.
 struct WaveDef { std::vector<std::pair<EType, int>> enemies; };
 
-// Guía 5.6. DEMO: los niveles están definidos en código.
-// Sprint 3: WaveSpawner los lee de assets/levels/nivel1.json … nivel4.json.
+// Definición de un nivel (guía 5.6). Los 4 niveles se definen en código, en makeLevel().
 struct LevelDef {
     int id;
     std::string name;
@@ -24,7 +29,7 @@ struct LevelDef {
 };
 
 LevelDef makeLevel(int id);
-constexpr int LEVEL_COUNT = 1;   // demo: solo el nivel 1 (El callejón)
+constexpr int LEVEL_COUNT = 4;   // 1 callejón · 2 azotea · 3 dojo · 4 jefe Kage
 std::string levelName(int id);
 
 // Fondo con paralaje por tema

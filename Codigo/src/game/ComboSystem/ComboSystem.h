@@ -1,3 +1,7 @@
+// ==============================================================================
+// Archivo: src/game/ComboSystem/ComboSystem.h
+// Sistema de combos (RF-004): cuenta golpes seguidos y da un multiplicador de puntaje.
+// ==============================================================================
 #pragma once
 // RF-004: sin raylib, se prueba con pruebas unitarias
 class ComboSystem {

@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/game/Stickman/Stickman.cpp
+// Implementación del stickman: cálculo de la pose a partir de ángulos, dibujo del
+// cuerpo, bufanda y armas, y todas las animaciones (caminar, correr, golpes...).
+// ==============================================================================
 #include "game/Stickman/Stickman.h"
 #include <algorithm>
 #include <cmath>
@@ -6,14 +11,17 @@
 namespace {
 constexpr float TORSO = 46, HEAD = 19, UPPER = 25, FORE = 23, THIGH = 28, SHIN = 28;
 constexpr float kPI = 3.14159265f;
+// Funciones de ayuda: punto a partir de ángulo y largo, suma de vectores, interpolación y suavizado.
 Vector2 polar(float a, float len) { return {std::sin(a) * len, std::cos(a) * len}; }
 Vector2 add(Vector2 a, Vector2 b) { return {a.x + b.x, a.y + b.y}; }
 float lerp(float a, float b, float t) { return a + (b - a) * t; }
 float smooth(float t) { t = std::clamp(t, 0.0f, 1.0f); return t * t * (3 - 2 * t); }
 // curva de golpe: sube rápido hasta `peak` y vuelve
+// Curva de un golpe: sube rápido hasta el pico y vuelve suave.
 float strike(float p, float peak) { return p < peak ? smooth(p / peak) : 1.0f - smooth((p - peak) / (1.0f - peak)); }
 }
 
+// Interpola cada ángulo entre dos poses.
 Rig lerpRig(const Rig& a, const Rig& b, float t) {
     Rig r;
     r.lean = lerp(a.lean, b.lean, t); r.tilt = lerp(a.tilt, b.tilt, t);
@@ -24,6 +32,7 @@ Rig lerpRig(const Rig& a, const Rig& b, float t) {
     return r;
 }
 
+// Arma el esqueleto: desde la cadera calcula cuello, cabeza, codos, manos, rodillas y pies.
 Pose buildPose(const Rig& r, float s) {
     Pose p{};
     p.hip = {0, 0};
@@ -36,13 +45,16 @@ Pose buildPose(const Rig& r, float s) {
     return p;
 }
 
+// Cuánto bajan los pies desde la cadera (para apoyarlos en el suelo).
 float footDepth(const Pose& p) { return std::max(p.lf.y, p.rf.y); }
 
+// Pasa la pose a coordenadas del mundo y la voltea si el personaje mira a la izquierda.
 Pose worldPose(const Pose& p, Vector2 at, bool flip) {
     auto P = [&](Vector2 v) { return Vector2{at.x + (flip ? -v.x : v.x), at.y + v.y}; };
     return {P(p.neck), P(p.head), P(p.le), P(p.lh), P(p.re), P(p.rh), P(p.hip), P(p.lk), P(p.lf), P(p.rk), P(p.rf)};
 }
 
+// Dibuja el stickman: cada hueso es una línea gruesa con un círculo en la articulación.
 void drawPose(const Pose& p, Color c, float w, float headR) {
     auto seg = [&](Vector2 a, Vector2 b) { DrawLineEx(a, b, w, c); DrawCircleV(b, w * 0.5f, c); };
     DrawCircleV(p.neck, w * 0.5f, c);
@@ -57,6 +69,7 @@ void drawPose(const Pose& p, Color c, float w, float headR) {
     DrawCircleV(p.head, headR, c);
 }
 
+// Bufanda: varios segmentos que ondean según el tiempo y la velocidad.
 void drawScarf(const Pose& p, int facing, float t, float speed, float s) {
     Vector2 knot{p.neck.x + (p.head.x - p.neck.x) * 0.25f, p.neck.y + (p.head.y - p.neck.y) * 0.25f};
     float flow = std::min(1.0f, 0.35f + std::fabs(speed) / 420.0f);
@@ -70,6 +83,7 @@ void drawScarf(const Pose& p, int facing, float t, float speed, float s) {
     }
 }
 
+// Dibuja el arma alineada con el antebrazo.
 void drawWeapon(WeaponKind w, Vector2 elbow, Vector2 hand, float s) {
     if (w == WeaponKind::None) return;
     Vector2 d{hand.x - elbow.x, hand.y - elbow.y};
@@ -99,6 +113,7 @@ void drawWeapon(WeaponKind w, Vector2 elbow, Vector2 hand, float s) {
 }
 
 namespace rigs {
+// Quieto: respira suavemente.
 Rig idle(float t) {
     Rig r;
     float b = std::sin(t * 3.0f);
@@ -107,6 +122,7 @@ Rig idle(float t) {
     r.lu = 0.25f + 0.04f * b; r.ll = 2.2f + 0.05f * b;
     return r;
 }
+// Caminar: brazos y piernas alternan según la fase ph.
 Rig walk(float ph) {
     Rig r = idle(0);
     r.lean = 0.12f;
@@ -115,6 +131,7 @@ Rig walk(float ph) {
     r.ru += 0.1f * std::sin(ph);      r.lu += 0.1f * std::sin(ph + kPI);
     return r;
 }
+// Correr: como caminar, más inclinado y con pasos más largos.
 Rig run(float ph) {
     Rig r;
     r.lean = 0.32f; r.tilt = -0.1f;
@@ -124,6 +141,7 @@ Rig run(float ph) {
     r.lu = -0.9f * std::sin(ph + kPI); r.ll = r.lu + 1.7f;
     return r;
 }
+// Saltar: la pose cambia si sube o cae (según vy).
 Rig jump(float vy) {
     Rig r;
     float up = std::clamp(-vy / 800.0f, 0.0f, 1.0f);
@@ -134,6 +152,7 @@ Rig jump(float vy) {
     r.lu = lerp(-0.7f, -1.2f, up); r.ll = lerp(-0.3f, -0.6f, up);
     return r;
 }
+// Agachado.
 Rig crouch() {
     Rig r;
     r.lean = 0.3f;
@@ -142,6 +161,7 @@ Rig crouch() {
     r.ru = 0.9f; r.rl = 2.6f; r.lu = 0.6f; r.ll = 2.4f;
     return r;
 }
+// Puñetazo (p = avance 0..1, side = brazo izquierdo o derecho).
 Rig punch(float p, int side) {
     Rig r = idle(0);
     float e = strike(p, 0.35f);
@@ -151,6 +171,7 @@ Rig punch(float p, int side) {
     r.rt = lerp(0.22f, 0.45f, e); r.lt = lerp(-0.2f, -0.45f, e); r.ls = lerp(-0.32f, -0.4f, e);
     return r;
 }
+// Patada.
 Rig kick(float p) {
     Rig r = idle(0);
     float e = strike(p, 0.45f);
@@ -161,6 +182,7 @@ Rig kick(float p) {
     r.lu = lerp(0.25f, 1.3f, e);  r.ll = lerp(2.2f, 2.3f, e);
     return r;
 }
+// Patada en el aire.
 Rig airKick(float p) {
     Rig r = kick(p);
     float e = strike(p, 0.3f);
@@ -169,6 +191,7 @@ Rig airKick(float p) {
     r.lean = lerp(0.1f, -0.2f, e);
     return r;
 }
+// Bloqueo: brazos cubriendo la cara.
 Rig block() {
     Rig r;
     r.lean = 0.12f; r.tilt = 0.15f;
@@ -176,6 +199,7 @@ Rig block() {
     r.rt = 0.32f; r.rs = 0.12f; r.lt = -0.32f; r.ls = -0.38f;
     return r;
 }
+// Recibir un golpe: el cuerpo se dobla hacia atrás.
 Rig hit(float p) {
     Rig r;
     float e = 1.0f - smooth(p);
@@ -185,6 +209,7 @@ Rig hit(float p) {
     r.rt = lerp(0.22f, 0.45f, e); r.lt = lerp(-0.2f, -0.1f, e);
     return r;
 }
+// Golpe con arma (bate o katana).
 Rig swing(float p) {
     Rig r = idle(0);
     float a = p < 0.3f ? smooth(p / 0.3f) : 1.0f;
@@ -196,6 +221,7 @@ Rig swing(float p) {
     r.lu = lerp(0.25f, -0.4f, b);
     return r;
 }
+// Apuntar con la pistola (con retroceso al disparar).
 Rig aim(float recoil) {
     Rig r = idle(0);
     r.lean = 0.02f - 0.08f * recoil;
@@ -203,6 +229,7 @@ Rig aim(float recoil) {
     r.lu = 0.2f; r.ll = 1.9f;
     return r;
 }
+// Preparar un ataque (aviso para el jugador).
 Rig windup(float p) {
     Rig r = idle(0);
     float e = smooth(p);
@@ -211,6 +238,7 @@ Rig windup(float p) {
     r.rt = lerp(0.22f, 0.4f, e); r.lt = lerp(-0.2f, -0.35f, e);
     return r;
 }
+// Embestida del jefe.
 Rig dash() {
     Rig r;
     r.lean = 0.55f; r.tilt = -0.2f;
@@ -218,6 +246,7 @@ Rig dash() {
     r.ru = 1.45f; r.rl = 1.5f; r.lu = -0.6f; r.ll = -0.3f;
     return r;
 }
+// Celebración al ganar.
 Rig victory(float t) {
     Rig r;
     float b = std::sin(t * 4.0f) * 0.08f;
@@ -227,6 +256,7 @@ Rig victory(float t) {
     r.rt = 0.3f; r.rs = 0.3f; r.lt = -0.3f; r.ls = -0.3f;
     return r;
 }
+// Animación decorativa del menú principal.
 Rig menuKick(float t) {
     Rig r = kick(0.45f);
     float b = std::sin(t * 2.0f) * 0.05f;
@@ -235,6 +265,7 @@ Rig menuKick(float t) {
     r.lt = -0.25f; r.ls = 0.05f;
     return r;
 }
+// Animación decorativa de la pantalla de perfiles.
 Rig loginKick(float t) {
     Rig r = menuKick(t);
     r.rt = 1.72f; r.rs = 1.62f; r.ru = 1.75f; r.rl = 2.35f; r.lu = -1.55f; r.ll = -2.1f; r.lean = -0.35f; r.tilt = 0.25f;

@@ -1,9 +1,14 @@
+// ==============================================================================
+// Archivo: src/game/Hud/Hud.h
+// HUD: la información en pantalla durante el nivel (vida, furia, puntaje, combo, arma, jefe).
+// ==============================================================================
 #pragma once
 #include <string>
 #include "core/Assets/Assets.h"
 #include "game/Stickman/Stickman.h"
 
 // HUD según los mockups MK-03 a MK-05. El HUD no se ralentiza en tiempo bala.
+// Datos que la escena le pasa al HUD en cada fotograma.
 struct HudData {
     std::string player;
     float hp, maxHp, fury;

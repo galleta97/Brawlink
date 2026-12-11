@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/scenes/LevelScene/LevelScene.cpp
+// La escena del nivel: une al jugador, los enemigos, las oleadas, los golpes, las balas,
+// el tiempo bala, la cámara, los efectos, el HUD y el resultado final.
+// ==============================================================================
 // El juego: niveles por oleadas, combate, tiempo bala, jefe (MK-03, MK-04, MK-05)
 #include <algorithm>
 #include <cmath>
@@ -7,12 +12,15 @@
 #include "scenes/Scenes/Scenes.h"
 
 namespace {
+// Ayudas: color con transparencia y número al azar.
 Color alphaC(Color c, float a) { c.a = static_cast<unsigned char>(c.a * std::clamp(a, 0.0f, 1.0f)); return c; }
 float frand(float a, float b) { return a + (b - a) * (GetRandomValue(0, 10000) / 10000.0f); }
 }
 
+// Constructor: carga la definición del nivel.
 LevelScene::LevelScene(Game& g, int level) : g_(g), level_(level), def_(makeLevel(level)) {}
 
+// Al entrar: prepara el mundo, el fondo y al jugador, y muestra el cartel del nivel.
 void LevelScene::onEnter() {
     world_.plats = def_.plats;
     world_.width = def_.width;
@@ -29,6 +37,7 @@ void LevelScene::onEnter() {
     g_.input().setVirtual(g_.options().autoplay);
 }
 
+// Hace aparecer un enemigo; si x < 0, entra por fuera de la pantalla y lejos del jugador.
 void LevelScene::spawn(EType t, float x) {
     if (x < 0) {
         bool left = (nextId_ % 2) == 0;
@@ -43,9 +52,15 @@ void LevelScene::spawn(EType t, float x) {
     enemies_.push_back(e);
 }
 
+// Empieza la siguiente oleada: arma la cola de enemigos intercalando los tipos.
 void LevelScene::startWave() {
     ++wave_;
     const auto& w = def_.waves[wave_ - 1];
+    // Respiro entre oleadas: el jugador recupera 20 de vida desde la segunda oleada
+    if (wave_ > 1 && player_.alive() && player_.hp < player_.maxHp) {
+        player_.hp = std::min(player_.maxHp, player_.hp + 20.0f);
+        world_.fx.text({player_.pos.x, player_.pos.y - 150}, "+20 VIDA", pal::Yellow, 30);
+    }
     queue_.clear();
     float delay = 0.2f;
     // intercala los tipos para que no lleguen todos iguales juntos
@@ -61,6 +76,8 @@ void LevelScene::startWave() {
     banner_ = 1.4f;
 }
 
+// Derrota a un enemigo: suma puntos, crea el ragdoll, a veces suelta su arma;
+// si es Kage, elimina los clones y hace un gran impacto.
 void LevelScene::killEnemy(Enemy& e, float dir, float force) {
     const Assets& a = g_.assets();
     ++kills_;
@@ -85,6 +102,8 @@ void LevelScene::killEnemy(Enemy& e, float dir, float force) {
     }
 }
 
+// Revisa si el golpe del jugador toca a algún enemigo (hitbox contra hurtbox)
+// y aplica daño, combo, puntaje, chispas, sonido, hit-stop y temblor.
 void LevelScene::resolvePlayerAttacks() {
     if (!player_.attackActive()) return;
     const Rectangle hb = player_.hitbox();
@@ -119,6 +138,8 @@ void LevelScene::resolvePlayerAttacks() {
     }
 }
 
+// Mueve las balas y revisa impactos con enemigos o con el jugador;
+// detecta el esquive perfecto (+100 puntos).
 void LevelScene::updateBullets(float dt) {
     const Assets& a = g_.assets();
     for (auto& b : world_.bullets) {
@@ -159,6 +180,7 @@ void LevelScene::updateBullets(float dt) {
     world_.bullets.erase(std::remove_if(world_.bullets.begin(), world_.bullets.end(), [](const Bullet& b) { return !b.alive; }), world_.bullets.end());
 }
 
+// Modo demostración (--demo): el juego controla al jugador solo para presentar.
 void LevelScene::autopilot(float dt) {
     Input& in = g_.input();
     in.virtualClearHeld();
@@ -202,6 +224,8 @@ void LevelScene::autopilot(float dt) {
     }
 }
 
+// Termina el nivel: valida la partida, desbloquea el siguiente nivel, guarda en el ranking
+// y pasa a la pantalla de resultado.
 void LevelScene::finish(bool win) {
     MatchStats s;
     s.level = level_; s.win = win; s.score = score_;
@@ -220,6 +244,8 @@ void LevelScene::finish(bool win) {
     g_.scenes().change(std::make_unique<ResultScene>(g_, s));
 }
 
+// Paso de lógica del nivel: pausa, tiempo bala, jugador, enemigos, golpes, balas,
+// ragdolls, efectos, cámara y avance de las oleadas.
 void LevelScene::update(float dt) {
     time_ += dt;
     Input& in = g_.input();
@@ -233,6 +259,7 @@ void LevelScene::update(float dt) {
     hud_.update(dt, combo_.count());
     if (world_.hitStop > 0) { world_.hitStop -= dt; return; }   // congelado breve al pegar
 
+    // Tiempo bala: el mundo usa gdt (25 %) y el jugador pdt (60 %).
     bt_.update(dt, in.held(Act::Bullet) && phase_ == Phase::Play);
     if (bt_.active() && !btWas_) { g_.assets().play(g_.assets().slowmo, 0, 0.8f); btTitle_ = 1.0f; }
     btWas_ = bt_.active();
@@ -242,10 +269,12 @@ void LevelScene::update(float dt) {
     float pdt = bt_.active() ? dt * cfg::PLAYER_BT_SCALE : dt;
     if (phase_ == Phase::Dead) gdt = pdt = dt * 0.35f;
 
+    // Turnos de ataque: como máximo 2 enemigos atacando a la vez.
     int attacking = 0;
     for (auto& e : enemies_) if (e.type != EType::Kage && e.alive() && e.attacking()) ++attacking;
     world_.attackTokens = cfg::MAX_ATTACKERS - attacking;
 
+    // Actualiza al jugador y a los enemigos.
     float hpBefore = player_.hp;
     player_.update(pdt, in, world_);
     for (auto& e : enemies_) if (e.alive()) e.update(gdt, world_, player_);
@@ -263,6 +292,7 @@ void LevelScene::update(float dt) {
     updateBullets(gdt);
     if (player_.hp < hpBefore) combo_.breakCombo();   // al recibir daño se pierde el combo
 
+    // Clones que pidió el jefe (máximo 4 a la vez) y limpieza de enemigos muertos.
     for (auto& req : world_.spawnRequests) {
         int clones = 0;
         for (auto& e : enemies_) if (e.type == EType::Clon && e.alive()) ++clones;
@@ -271,6 +301,7 @@ void LevelScene::update(float dt) {
     world_.spawnRequests.clear();
     enemies_.erase(std::remove_if(enemies_.begin(), enemies_.end(), [](const Enemy& e) { return !e.alive(); }), enemies_.end());
 
+    // Ragdolls, armas en el suelo, efectos y carteles.
     for (auto& r : world_.ragdolls) r.update(gdt, world_.plats);
     while (!world_.ragdolls.empty() && world_.ragdolls.front().dead()) world_.ragdolls.pop_front();
     for (auto& p : world_.pickups) p.bob += dt;
@@ -324,6 +355,7 @@ void LevelScene::update(float dt) {
     }
 }
 
+// Consejos de controles en la parte inferior durante las primeras oleadas del nivel 1.
 void LevelScene::drawTutorial() const {
     if (level_ != 1 || wave_ > 2 || phase_ != Phase::Play) return;
     static const char* tips[] = {
@@ -340,6 +372,8 @@ void LevelScene::drawTutorial() const {
     text(a.bold, tips[i], cfg::W / 2.0f + 5, cfg::H - 58.0f, 26, pal::Cream, Align::Center);
 }
 
+// Dibuja el nivel: fondo, cámara con temblor, plataformas, armas, ragdolls, enemigos,
+// jugador, balas, efectos, capa del tiempo bala, HUD y carteles.
 void LevelScene::draw() {
     const Assets& a = g_.assets();
     back_.drawFar(camX_, time_);

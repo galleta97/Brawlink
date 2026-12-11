@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/data/Storage/Storage.cpp
+// Guardado en disco de perfiles y ranking (archivos de texto en %APPDATA%\Brawlink).
+// No se usa base de datos: dos archivos de texto bastan para un juego local.
+// ==============================================================================
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -8,6 +13,7 @@
 
 namespace fs = std::filesystem;
 
+// Devuelve la carpeta de datos (%APPDATA%\Brawlink en Windows) y la crea si no existe.
 std::string dataDir() {
     fs::path dir;
     if (const char* app = std::getenv("APPDATA")) dir = fs::path(app) / "Brawlink";
@@ -17,9 +23,11 @@ std::string dataDir() {
     return dir.string();
 }
 
+// Rutas de los dos archivos de datos.
 static std::string profilesPath() { return (fs::path(dataDir()) / "perfiles.txt").string(); }
 static std::string rankingPath() { return (fs::path(dataDir()) / "ranking.txt").string(); }
 
+// Lee perfiles.txt: una línea por perfil con el formato nombre|nivel_max.
 void Profiles::load() {
     levels_.clear();
     std::ifstream in(profilesPath());
@@ -31,11 +39,13 @@ void Profiles::load() {
     }
 }
 
+// Escribe todos los perfiles en perfiles.txt.
 void Profiles::save() const {
     std::ofstream out(profilesPath(), std::ios::trunc);
     for (auto& [name, lvl] : levels_) out << name << '|' << lvl << '\n';
 }
 
+// Lee ranking.txt: una partida por línea.
 void Ranking::load() {
     entries_.clear();
     std::ifstream in(rankingPath());
@@ -54,17 +64,20 @@ void Ranking::load() {
     }
 }
 
+// Escribe todas las partidas en ranking.txt.
 void Ranking::save() const {
     std::ofstream out(rankingPath(), std::ios::trunc);
     for (const auto& e : entries_)
         out << e.player << '|' << e.level << '|' << e.comboMax << '|' << e.seconds << '|' << e.score << '|' << static_cast<long long>(e.when) << '\n';
 }
 
+// Agrega una partida válida y guarda el archivo.
 void Ranking::add(const RankEntry& e) {
     entries_.push_back(e);
     save();
 }
 
+// Devuelve las n mejores partidas por puntaje; si weekly, solo las desde el lunes de esta semana.
 std::vector<RankEntry> Ranking::top(size_t n, bool weekly) const {
     std::time_t now = std::time(nullptr);
     std::tm t = *std::localtime(&now);

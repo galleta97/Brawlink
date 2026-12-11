@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/core/Game/Game.h
+// Clase Game: el núcleo del juego. Guarda la entrada, las escenas, los recursos,
+// los perfiles, el ranking y la sesión actual, y contiene el bucle principal.
+// ==============================================================================
 #pragma once
 #include <string>
 #include "core/Assets/Assets.h"
@@ -17,6 +22,7 @@ struct LaunchOptions {
     float shotEvery = 2.0f;
 };
 
+// Objeto central que comparten todas las escenas.
 class Game {
 public:
     explicit Game(const LaunchOptions& opt);

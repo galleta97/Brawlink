@@ -1,13 +1,19 @@
+// ==============================================================================
+// Archivo: src/game/Level/Level.cpp
+// Implementación de los niveles y del dibujo de los fondos de cada escenario.
+// ==============================================================================
 #include "game/Level/Level.h"
 #include <cmath>
 #include "core/Assets/Assets.h"
 #include "core/Config/Config.h"
 
 namespace {
+// Ayudas: el suelo del nivel y una plataforma fina (atravesable desde abajo).
 Plat ground(float w) { return {{-200, cfg::GROUND_Y, w + 400, 400}, false}; }
 Plat ledge(float x, float y, float w) { return {{x, y, w, 18}, true}; }
 }
 
+// Nombre de cada nivel.
 std::string levelName(int id) {
     switch (id) {
     case 1: return "El callejón";
@@ -17,12 +23,38 @@ std::string levelName(int id) {
     }
 }
 
+// Arma la definición de un nivel: tema, ancho, plataformas, oleadas, armas y valores para el anti-trampa.
 LevelDef makeLevel(int id) {
     LevelDef d;
     d.id = id;
     d.name = levelName(id);
     switch (id) {
-    default:   // la demo solo tiene el nivel 1
+    case 2:   // La azotea: entran los pistoleros; aparece la pistola
+        d.theme = Theme::Azotea; d.width = 2800;
+        d.plats = {ground(2800), ledge(600, 470, 240), ledge(1250, 420, 220), ledge(1950, 470, 260)};
+        d.waves = {{{{EType::Maton, 3}, {EType::Pistolero, 1}}},
+                   {{{EType::Maton, 3}, {EType::Pistolero, 2}}},
+                   {{{EType::Maton, 2}, {EType::Pistolero, 2}, {EType::Pesado, 1}}}};
+        d.pickups = {{{1000, cfg::GROUND_Y}, WeaponKind::Pistola, 12}, {{2150, cfg::GROUND_Y}, WeaponKind::Bate, 0}};
+        d.maxScore = 110000; d.minSeconds = 25; d.unlocks = WeaponKind::Pistola;
+        break;
+    case 3:   // El dojo: entran los pesados (rompen el bloqueo); aparece la katana
+        d.theme = Theme::Dojo; d.width = 2800;
+        d.plats = {ground(2800), ledge(700, 480, 220), ledge(1700, 480, 240)};
+        d.waves = {{{{EType::Maton, 3}, {EType::Pesado, 1}}},
+                   {{{EType::Maton, 2}, {EType::Pesado, 1}, {EType::Pistolero, 1}}},
+                   {{{EType::Maton, 3}, {EType::Pesado, 2}}}};
+        d.pickups = {{{520, cfg::GROUND_Y}, WeaponKind::Katana, 0}, {{1900, cfg::GROUND_Y}, WeaponKind::Bate, 0}};
+        d.maxScore = 150000; d.minSeconds = 30; d.unlocks = WeaponKind::Katana;
+        break;
+    case 4:   // Jefe final: Kage (3 fases: puños, katana y kunais, clones y teletransporte)
+        d.theme = Theme::Kage; d.width = 1900;
+        d.plats = {ground(1900), ledge(420, 470, 200), ledge(1280, 470, 200)};
+        d.waves = {{{{EType::Kage, 1}}}};
+        d.pickups = {{{650, cfg::GROUND_Y}, WeaponKind::Katana, 0}};
+        d.maxScore = 300000; d.minSeconds = 35; d.unlocks = WeaponKind::Katana;
+        break;
+    default:  // Nivel 1 · El callejón: matones y un pesado; aparece el bate
         d.theme = Theme::Callejon; d.width = 2400;
         d.plats = {ground(2400), ledge(700, 480, 220), ledge(1500, 470, 260)};
         d.waves = {{{{EType::Maton, 3}}}, {{{EType::Maton, 4}}}, {{{EType::Maton, 3}, {EType::Pesado, 1}}}};
@@ -34,6 +66,7 @@ LevelDef makeLevel(int id) {
 }
 
 // --- Fondo -------------------------------------------------------------------
+// Genera al azar los edificios del fondo (lejanos y medios) para el escenario.
 void Backdrop::build(Theme t, float worldW) {
     theme_ = t; worldW_ = worldW;
     far_.clear(); mid_.clear();
@@ -44,6 +77,7 @@ void Backdrop::build(Theme t, float worldW) {
     SetRandomSeed(static_cast<unsigned>(GetTime() * 1000));
 }
 
+// Dibuja el cielo y los edificios con paralaje: los lejanos se mueven más lento que la cámara.
 void Backdrop::drawFar(float camX, float time) const {
     const float G = cfg::GROUND_Y;
     switch (theme_) {
@@ -112,6 +146,7 @@ void Backdrop::drawFar(float camX, float time) const {
     }
 }
 
+// Dibuja el suelo y las plataformas con el estilo de cada escenario.
 void Backdrop::drawWorld(const std::vector<Plat>& plats, float camX) const {
     (void)camX;
     const float G = cfg::GROUND_Y;

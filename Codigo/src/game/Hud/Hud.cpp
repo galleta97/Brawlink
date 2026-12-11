@@ -1,3 +1,7 @@
+// ==============================================================================
+// Archivo: src/game/Hud/Hud.cpp
+// Implementación del HUD según los mockups MK-03 a MK-05.
+// ==============================================================================
 #include "game/Hud/Hud.h"
 #include <algorithm>
 #include <cmath>
@@ -5,6 +9,7 @@
 #include "core/Config/Config.h"
 #include "game/Player/Player.h"
 
+// Anima el HUD: el combo 'salta' al subir y el puntaje cuenta hacia arriba suavemente.
 void Hud::update(float dt, int combo) {
     if (combo > lastCombo_) comboPop_ = 1.0f;
     lastCombo_ = combo;
@@ -12,6 +17,7 @@ void Hud::update(float dt, int combo) {
     scoreShown_ += (scoreTarget_ - scoreShown_) * std::min(1.0f, dt * 10.0f);
 }
 
+// Palabra de ánimo según el combo: ¡BIEN! (3), ¡GENIAL! (5), ¡BRUTAL! (10), ¡IMPARABLE! (20).
 static const char* comboWord(int c) {
     if (c >= 20) return "¡IMPARABLE!";
     if (c >= 10) return "¡BRUTAL!";
@@ -20,6 +26,8 @@ static const char* comboWord(int c) {
     return "";
 }
 
+// Dibuja el panel del jugador (vida y furia), el puntaje, el combo, el arma,
+// la oleada y la barra del jefe.
 void Hud::draw(const Assets& a, const HudData& d) const {
     scoreTarget_ = static_cast<float>(d.score);
 

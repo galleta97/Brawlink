@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/core/Assets/Assets.cpp
+// Implementación de Assets: busca la carpeta assets, carga las fuentes Barlow,
+// sintetiza los sonidos con código (sin archivos .wav) y define funciones de dibujo de texto y formas.
+// ==============================================================================
 #include "core/Assets/Assets.h"
 #include <cctype>
 #include <cmath>
@@ -9,6 +14,7 @@
 
 namespace fs = std::filesystem;
 
+// Busca la carpeta assets/ junto al .exe o en carpetas superiores (así funciona desde build/ o desde el proyecto).
 static std::string findAssets() {
     const std::string app = GetApplicationDirectory();
     for (const std::string& c : {app + "assets", std::string("assets"), std::string("../assets"), std::string("../../assets"), app + "../assets"}) {
@@ -18,6 +24,7 @@ static std::string findAssets() {
     return "assets/";
 }
 
+// Carga una fuente .ttf con letras en español (tildes, ñ, ¡ ¿); si no existe usa la fuente por defecto de raylib.
 static Font loadFont(const std::string& path, int size) {
     // ASCII + letras del español
     std::string chars;
@@ -35,9 +42,12 @@ static Font loadFont(const std::string& path, int size) {
 }
 
 // --- Síntesis de sonidos ---------------------------------------------------
+// Generador de ruido aleatorio rápido (para el sonido de los golpes).
 static uint32_t rngState = 12345u;
 static float noise() { rngState = rngState * 1664525u + 1013904223u; return ((rngState >> 9) & 0x7FFF) / 16383.5f - 1.0f; }
 
+// Crea un sonido muestra por muestra: f(t, u) devuelve la onda (t = segundos, u = avance de 0 a 1).
+// Raylib lo convierte de Wave a Sound para poder reproducirlo.
 static Sound synth(float dur, const std::function<float(float t, float u)>& f) {
     const int rate = 44100;
     const int n = static_cast<int>(dur * rate);
@@ -54,6 +64,7 @@ static Sound synth(float dur, const std::function<float(float t, float u)>& f) {
     return s;
 }
 
+// Carga las fuentes y genera los 14 sonidos (puñetazo, patada, katana, disparo, KO, menú, tiempo bala...).
 void Assets::load() {
     const std::string base = findAssets();
     title = loadFont(base + "fonts/BarlowCondensed-BlackItalic.ttf", 128);
@@ -79,6 +90,7 @@ void Assets::load() {
     whoosh = synth(0.16f, [&](float t, float u) { (void)t; return noise() * 0.35f * std::sin(3.14159f * u); });
 }
 
+// Libera fuentes y sonidos al cerrar el juego.
 void Assets::unload() {
     for (Font* f : {&title, &bold, &ui})
         if (f->texture.id != GetFontDefault().texture.id) UnloadFont(*f);
@@ -87,6 +99,7 @@ void Assets::unload() {
         UnloadSound(*s);
 }
 
+// Reproduce un sonido variando un poco el tono al azar para que no suene siempre igual.
 void Assets::play(const Sound& s, float pitchVar, float vol) const {
     if (!audio || s.frameCount == 0) return;
     SetSoundPitch(s, 1.0f + pitchVar * (GetRandomValue(-100, 100) / 100.0f));
@@ -95,10 +108,12 @@ void Assets::play(const Sound& s, float pitchVar, float vol) const {
 }
 
 // --- Texto -----------------------------------------------------------------
+// Mide el ancho en píxeles de un texto (para centrarlo o alinearlo a la derecha).
 float textWidth(const Font& f, const std::string& s, float size, float spacing) {
     return MeasureTextEx(f, s.c_str(), size, spacing).x;
 }
 
+// Dibuja un texto alineado a la izquierda, al centro o a la derecha.
 void text(const Font& f, const std::string& s, float x, float y, float size, Color c, Align a, float spacing) {
     float w = (a == Align::Left) ? 0 : textWidth(f, s, size, spacing);
     if (a == Align::Center) x -= w / 2;
@@ -106,22 +121,26 @@ void text(const Font& f, const std::string& s, float x, float y, float size, Col
     DrawTextEx(f, s.c_str(), {std::round(x), std::round(y)}, size, spacing, c);
 }
 
+// Dibuja un texto con sombra (primero la sombra desplazada y luego el texto).
 void textShadow(const Font& f, const std::string& s, float x, float y, float size, Color c, Color shadow, Vector2 off, Align a) {
     text(f, s, x + off.x, y + off.y, size, shadow, a);
     text(f, s, x, y, size, c, a);
 }
 
 // --- Formas ----------------------------------------------------------------
+// Rellena un cuadrilátero con dos triángulos.
 void fillQuad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color col) {
     // se dibuja en ambos sentidos para no depender del orden de los vértices
     DrawTriangle(a, b, c, col); DrawTriangle(a, c, b, col);
     DrawTriangle(a, c, d, col); DrawTriangle(a, d, c, col);
 }
 
+// Rectángulo inclinado (paralelogramo), el estilo de los paneles del HUD y los menús.
 void skewRect(float x, float y, float w, float h, float skew, Color col) {
     fillQuad({x + skew, y}, {x + w + skew, y}, {x + w, y + h}, {x, y + h}, col);
 }
 
+// Estrella de puntas (la chispa de impacto de los golpes).
 void starburst(Vector2 c, float rOut, float rIn, int points, float rot, Color col) {
     const int n = points * 2;
     for (int i = 0; i < n; ++i) {
@@ -133,6 +152,7 @@ void starburst(Vector2 c, float rOut, float rIn, int points, float rot, Color co
     }
 }
 
+// Formatea un número con separador de miles: 48920 -> 48,920.
 std::string fmtThousands(long long v) {
     std::string s = std::to_string(v < 0 ? -v : v), out;
     int cnt = 0;
@@ -143,6 +163,7 @@ std::string fmtThousands(long long v) {
     return v < 0 ? "-" + out : out;
 }
 
+// Formatea segundos como mm:ss.
 std::string fmtTime(float seconds) {
     int s = static_cast<int>(seconds);
     char buf[16];
@@ -150,6 +171,7 @@ std::string fmtTime(float seconds) {
     return buf;
 }
 
+// Pasa un texto a mayúsculas respetando tildes y ñ (UTF-8).
 std::string upper(const std::string& s) {
     std::string r;
     for (size_t i = 0; i < s.size(); ++i) {

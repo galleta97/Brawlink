@@ -1,9 +1,15 @@
+// ==============================================================================
+// Archivo: src/core/Game/Game.cpp
+// Implementación de Game: carga los datos al iniciar y ejecuta el bucle principal
+// (leer entrada -> actualizar a paso fijo -> dibujar escalado a la ventana).
+// ==============================================================================
 #include "core/Game/Game.h"
 #include <algorithm>
 #include <filesystem>
 #include "core/Config/Config.h"
 #include "scenes/Scenes/Scenes.h"
 
+// Constructor: carga fuentes y sonidos, perfiles y ranking, y aplica el perfil de la línea de comandos si se indicó.
 Game::Game(const LaunchOptions& opt) : opt_(opt) {
     assets_.load();
     profiles_.load();
@@ -14,8 +20,12 @@ Game::Game(const LaunchOptions& opt) : opt_(opt) {
     }
 }
 
+// Destructor: libera los recursos.
 Game::~Game() { assets_.unload(); }
 
+// Bucle principal del juego.
+// 1) elige la escena inicial, 2) en cada vuelta lee la entrada, actualiza la lógica
+// en pasos fijos de 1/60 s y dibuja todo en una textura de 1280x720 que luego se escala a la ventana.
 void Game::run() {
     const float STEP = cfg::STEP;
     float acc = 0.0f;
@@ -34,7 +44,7 @@ void Game::run() {
     if (!opt_.shotsDir.empty()) std::filesystem::create_directories(opt_.shotsDir);
 
     while (!WindowShouldClose() && !quit_) {
-        input_.poll();                                   // lee teclado y mando UNA vez por fotograma
+        input_.poll();                                   // lee el teclado UNA vez por fotograma
         if (IsKeyPressed(KEY_F3)) debug_ = !debug_;
         if (IsKeyPressed(KEY_F11)) ToggleBorderlessWindowed();
         float frame = std::min(GetFrameTime(), 0.25f);   // evita la "espiral" tras un tirón

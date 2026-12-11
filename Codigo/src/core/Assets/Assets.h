@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/core/Assets/Assets.h
+// Recursos del juego: las 3 fuentes y los 14 sonidos, más funciones de ayuda
+// para dibujar texto y formas (paneles inclinados, estrellas de impacto).
+// ==============================================================================
 #pragma once
 #include <raylib.h>
 #include <string>
@@ -5,6 +10,7 @@
 enum class Align { Left, Center, Right };
 
 // Fuentes y sonidos. Los sonidos se sintetizan al iniciar (no hace falta ningún .wav).
+// Guarda las fuentes y sonidos cargados al iniciar; load() los crea y play() los reproduce.
 struct Assets {
     Font title{};   // Barlow Condensed Black Italic: títulos
     Font bold{};    // Barlow Condensed Bold Italic: menús y HUD

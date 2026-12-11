@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/game/Fighter/Fighter.h
+// Clase base de jugador y enemigos: posición, velocidad, vida, física (gravedad y
+// plataformas) y animación del esqueleto.
+// ==============================================================================
 #pragma once
 #include <cmath>
 #include <raylib.h>
@@ -25,6 +30,7 @@ struct Fighter {
     Vector2 center() const { return {pos.x, pos.y - height() * 0.55f}; }
     bool alive() const { return hp > 0; }
 
+    // Aplica gravedad y fricción, mueve al personaje y lo apoya en las plataformas; no deja salir del nivel.
     void physics(float dt, const World& w, float friction) {
         vel.y += cfg::GRAVITY * dt;
         if (onGround) vel.x *= std::pow(friction, dt * 60.0f);

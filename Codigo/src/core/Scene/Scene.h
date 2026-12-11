@@ -1,7 +1,13 @@
+// ==============================================================================
+// Archivo: src/core/Scene/Scene.h
+// Escenas (pantallas) y su administrador. Cada pantalla del juego hereda de Scene;
+// SceneManager las guarda en una pila para poder poner la pausa encima del nivel.
+// ==============================================================================
 #pragma once
 #include <memory>
 #include <vector>
 
+// Clase base de todas las pantallas: login, menú, nivel, pausa, resultado, ranking y controles.
 class Scene {
 public:
     virtual ~Scene() = default;
@@ -11,6 +17,8 @@ public:
     virtual void draw() = 0;
 };
 
+// Pila de escenas: change() reemplaza todo, push() apila encima y pop() quita la de arriba.
+// Los cambios se aplican al final del paso (applyChanges) para no borrar una escena mientras se ejecuta.
 class SceneManager {
 public:
     void change(std::unique_ptr<Scene> s) { pending_ = std::move(s); replace_ = true; }

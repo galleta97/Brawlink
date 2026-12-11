@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/scenes/Scenes/Scenes.h
+// Declaración de todas las pantallas del juego: perfiles, menú, nivel, pausa,
+// resultado, ranking y controles.
+// ==============================================================================
 #pragma once
 #include <memory>
 #include <string>
@@ -39,6 +44,7 @@ private:
     float t_ = 0, idle_ = 0;
 };
 
+// Resultado de una partida (se muestra en la pantalla de resultado y se guarda en el ranking).
 struct MatchStats {
     int level = 1;
     bool win = false;
@@ -92,6 +98,7 @@ private:
     int apToggle_ = 0;
 };
 
+// Pausa: se apila encima del nivel.
 class PauseScene : public Scene {
 public:
     PauseScene(Game& g, int level) : g_(g), level_(level) {}
@@ -102,6 +109,7 @@ private:
     int level_, sel_ = 0;
 };
 
+// Pantalla de resultado al terminar un nivel.
 class ResultScene : public Scene {
 public:
     ResultScene(Game& g, MatchStats s);
@@ -127,6 +135,7 @@ private:
     float t_ = 0;
 };
 
+// Pantalla que muestra los controles.
 class ControlsScene : public Scene {
 public:
     explicit ControlsScene(Game& g) : g_(g) {}

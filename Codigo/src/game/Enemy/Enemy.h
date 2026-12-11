@@ -1,3 +1,7 @@
+// ==============================================================================
+// Archivo: src/game/Enemy/Enemy.h
+// Enemigos: tipos (matón, pistolero, pesado, clon y jefe Kage), máquina de estados e IA.
+// ==============================================================================
 #pragma once
 #include "game/Fighter/Fighter.h"
 
@@ -19,6 +23,7 @@ public:
     bool hitDone = false;
     int phase = 1, comboHits = 0;          // jefe
     float cloneT = 6, teleT = 5;
+    float dodgeCd = 0, kunaiCd = 3;        // jefe: esquiva hacia atrás y lanzamiento de kunais
     bool dashAttack = false;
     float aimAngle = 0;
 

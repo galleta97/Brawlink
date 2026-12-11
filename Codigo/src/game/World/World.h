@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/game/World/World.h
+// Mundo del nivel: plataformas, balas, armas en el suelo, ragdolls, efectos visuales
+// y datos compartidos entre jugador, enemigos y escena (temblor, hit-stop, turnos de ataque).
+// ==============================================================================
 #pragma once
 #include <array>
 #include <deque>
@@ -8,8 +13,10 @@
 
 struct Assets;
 
+// Plataforma: rectángulo; oneWay = se puede atravesar desde abajo.
 struct Plat { Rectangle r; bool oneWay; };
 
+// Bala en vuelo (del jugador o de un enemigo).
 struct Bullet {
     Vector2 p, v;
     int dmg;
@@ -19,6 +26,7 @@ struct Bullet {
     float life = 2.5f;
 };
 
+// Arma tirada en el suelo que se puede recoger.
 struct Pickup { Vector2 p; WeaponKind w; int ammo; float bob = 0; };
 
 // --- Efectos visuales ------------------------------------------------------
@@ -27,6 +35,7 @@ struct Spark { Vector2 p; float life, max, scale, rot; bool big; };
 struct FloatText { Vector2 p; std::string s; float life, max, size; Color c; };
 struct Ring { Vector2 p; float life, max, r; Color c; };
 
+// Efectos visuales: chispas, gotas de tinta, polvo, humo, textos flotantes y anillos.
 class Effects {
 public:
     void spark(Vector2 p, float scale, bool big);
@@ -47,6 +56,7 @@ private:
 
 // --- Ragdoll (RF-006) --------------------------------------------------------
 // Física Verlet propia: 11 puntos unidos por distancias (sin motor externo).
+// Cuerpo que cae al derrotar a un enemigo (RF-006).
 class Ragdoll {
 public:
     void init(const Pose& world, Vector2 vel, Vector2 impulse, Color c, float width, float headR);

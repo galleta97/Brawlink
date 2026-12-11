@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/core/Config/Config.h
+// Constantes globales del juego (resolución, gravedad, tiempo bala, límites)
+// y la paleta de colores tomada de los mockups.
+// ==============================================================================
 #pragma once
 #include <raylib.h>
 
@@ -12,7 +17,7 @@ constexpr float PLAYER_BT_SCALE = 0.6f;   // en tiempo bala el jugador va al 60 
 constexpr int   MAX_ATTACKERS = 2;        // enemigos que pueden atacar a la vez (justicia del combate)
 constexpr int   MAX_RAGDOLLS = 6;         // RF-006: límite de cuerpos en pantalla
 constexpr float RAGDOLL_FREEZE = 3.0f;    // RF-006: se congelan a los 3 s
-const char* const VERSION = "v0.1 demo";
+const char* const VERSION = "v1.0";
 }
 
 // Paleta tomada de los mockups

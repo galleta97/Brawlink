@@ -1,3 +1,7 @@
+// ==============================================================================
+// Archivo: src/game/Player/Player.h
+// Jugador: movimiento, ataques, armas, bloqueo, daño y dibujo.
+// ==============================================================================
 #pragma once
 #include <deque>
 #include <vector>
@@ -5,8 +9,10 @@
 
 class Input;
 
+// Tipos de ataque del jugador.
 enum class AtkType { None, Punch, Kick, AirKick, Swing, Shoot };
 
+// Ataque en curso: duración, ventana activa, daño, alcance, empuje y aturdimiento.
 struct Attack {
     AtkType type = AtkType::None;
     float t = 0, dur = 0, a0 = 0, a1 = 0;   // ventana activa [a0, a1] (RF-004)
@@ -17,6 +23,7 @@ struct Attack {
     std::vector<int> hitIds;                // un golpe por enemigo por ataque
 };
 
+// Nombre visible del arma.
 const char* weaponName(WeaponKind w);
 int weaponDamage(WeaponKind w);             // debe coincidir con la tabla arma (002_catalogos.sql)
 constexpr int PISTOL_AMMO = 12;

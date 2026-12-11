@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/game/World/World.cpp
+// Implementación de los efectos visuales, del ragdoll con física Verlet y de
+// las consultas del mundo (agregar ragdolls, buscar el suelo).
+// ==============================================================================
 #include "game/World/World.h"
 #include <algorithm>
 #include <cmath>
@@ -5,32 +10,40 @@
 #include "core/Config/Config.h"
 
 namespace {
+// Ayudas: número al azar entre a y b, distancia entre puntos y color con transparencia.
 float frand(float a, float b) { return a + (b - a) * (GetRandomValue(0, 10000) / 10000.0f); }
 float dist(Vector2 a, Vector2 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 Color fade(Color c, float a) { c.a = static_cast<unsigned char>(c.a * std::clamp(a, 0.0f, 1.0f)); return c; }
 }
 
 // --- Efectos -----------------------------------------------------------------
+// Chispa de impacto (más grande en golpes fuertes).
 void Effects::spark(Vector2 p, float scale, bool big) {
     sparks_.push_back({p, 0.16f + (big ? 0.06f : 0.0f), 0.16f + (big ? 0.06f : 0.0f), scale, frand(0, 6.28f), big});
 }
+// Gotas de tinta que salen disparadas al golpear.
 void Effects::ink(Vector2 p, int n, float dir) {
     for (int i = 0; i < n; ++i)
         parts_.push_back({p, {dir * frand(80, 420), frand(-380, -60)}, 0.5f, 0.5f, frand(2.5f, 5.0f), 1600, pal::Ink});
 }
+// Polvo al aterrizar o cuando una bala toca el suelo.
 void Effects::dust(Vector2 p, int n) {
     for (int i = 0; i < n; ++i)
         parts_.push_back({{p.x + frand(-10, 10), p.y}, {frand(-120, 120), frand(-90, -20)}, 0.4f, 0.4f, frand(3, 7), -60, Color{150, 140, 125, 150}});
 }
+// Humo (aparición y desaparición de clones y del jefe).
 void Effects::smoke(Vector2 p, int n, Color c) {
     for (int i = 0; i < n; ++i)
         parts_.push_back({{p.x + frand(-20, 20), p.y + frand(-60, 0)}, {frand(-80, 80), frand(-140, -30)}, 0.7f, 0.7f, frand(8, 18), -100, c});
 }
+// Texto flotante (+250, ¡INMUNE!, etc.).
 void Effects::text(Vector2 p, const std::string& s, Color c, float size) {
     texts_.push_back({p, s, 0.9f, 0.9f, size, c});
 }
+// Anillo que se expande (cambio de fase del jefe).
 void Effects::ring(Vector2 p, float r, Color c) { rings_.push_back({p, 0.45f, 0.45f, r, c}); }
 
+// Mueve y apaga todos los efectos; borra los que terminaron.
 void Effects::update(float dt) {
     for (auto& q : parts_) { q.life -= dt; q.v.y += q.grav * dt; q.p.x += q.v.x * dt; q.p.y += q.v.y * dt; }
     for (auto& s : sparks_) s.life -= dt;
@@ -42,6 +55,7 @@ void Effects::update(float dt) {
     rings_.erase(std::remove_if(rings_.begin(), rings_.end(), [](auto& q) { return q.life <= 0; }), rings_.end());
 }
 
+// Dibuja todos los efectos activos.
 void Effects::draw(const Assets& a) const {
     for (auto& r : rings_) {
         float k = 1.0f - r.life / r.max;
@@ -61,6 +75,7 @@ void Effects::draw(const Assets& a) const {
 }
 
 // --- Ragdoll -------------------------------------------------------------------
+// Crea el ragdoll copiando la pose del enemigo y dándole el impulso del golpe.
 void Ragdoll::init(const Pose& wp, Vector2 vel, Vector2 impulse, Color c, float width, float headR) {
     const Vector2 pts[11] = {wp.neck, wp.head, wp.le, wp.lh, wp.re, wp.rh, wp.hip, wp.lk, wp.lf, wp.rk, wp.rf};
     const float dt = 1.0f / 60.0f;
@@ -77,6 +92,9 @@ void Ragdoll::init(const Pose& wp, Vector2 vel, Vector2 impulse, Color c, float 
     c_ = c; w_ = width; headR_ = headR; t_ = 0; frozen_ = false; prevDt_ = dt;
 }
 
+// Física Verlet: cada punto se mueve según su posición anterior más la gravedad;
+// luego se corrigen las distancias entre puntos y se apoyan en las plataformas.
+// A los 3 s se congela para ahorrar cálculo.
 void Ragdoll::update(float dt, const std::vector<Plat>& plats) {
     t_ += dt;
     if (frozen_ || dt <= 0) return;
@@ -115,6 +133,7 @@ void Ragdoll::update(float dt, const std::vector<Plat>& plats) {
     }
 }
 
+// Dibuja el cuerpo caído.
 void Ragdoll::draw() const {
     float a = t_ > 7.0f ? std::max(0.0f, 1.0f - (t_ - 7.0f) / 2.0f) : 1.0f;
     Color c = fade(c_, a);
@@ -122,12 +141,14 @@ void Ragdoll::draw() const {
     drawPose(wp, c, w_, headR_);
 }
 
+// Agrega un ragdoll; si hay más de 6, quita el más antiguo.
 void World::addRagdoll(const Pose& wp, Vector2 vel, Vector2 impulse, Color c, float width, float headR) {
     ragdolls.emplace_back();
     ragdolls.back().init(wp, vel, impulse, c, width, headR);
     while (ragdolls.size() > static_cast<size_t>(cfg::MAX_RAGDOLLS)) ragdolls.pop_front();   // RF-006: máximo 6
 }
 
+// Devuelve la altura de la plataforma más alta que está debajo de los pies en la posición x.
 float World::groundAt(float x, float feetY) const {
     float best = 1e9f;
     for (const auto& p : plats)

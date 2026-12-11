@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/core/Input/Input.h
+// Entrada del jugador: traduce el teclado a ACCIONES (saltar, golpear, bloquear...).
+// Incluye un modo virtual (autopiloto) para la demo y las pruebas automáticas.
+// ==============================================================================
 #pragma once
 #include <array>
 #include <string>
@@ -6,14 +11,15 @@
 // Las escenas preguntan por ACCIONES, no por teclas (RF-012: reasignar solo cambia la tabla).
 enum class Act { Left, Right, Up, Down, Jump, Punch, Kick, Block, Pickup, Bullet, Pause, Confirm, Back, COUNT };
 
+// Lee el teclado una vez por fotograma y responde held() (mantenido) y pressed() (recién presionado).
 class Input {
 public:
-    void poll();              // lee teclado y mando UNA vez por fotograma
+    void poll();              // lee el teclado UNA vez por fotograma
     void consumePressed();    // un "presionado" se usa en un solo paso de lógica
 
     bool held(Act a) const    { return virtualOn_ ? vHeld_[idx(a)] : held_[idx(a)]; }
     bool pressed(Act a) const { return virtualOn_ ? vPressed_[idx(a)] : pressed_[idx(a)]; }
-    bool running() const      { return virtualOn_ ? vRun_ : run_; }   // doble toque o stick a fondo
+    bool running() const      { return virtualOn_ ? vRun_ : run_; }   // doble toque A / D
     float moveAxis() const    { return (held(Act::Right) ? 1.0f : 0.0f) - (held(Act::Left) ? 1.0f : 0.0f); }
 
     // Texto (pantalla de perfil)

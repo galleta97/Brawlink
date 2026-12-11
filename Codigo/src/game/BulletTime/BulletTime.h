@@ -1,3 +1,8 @@
+// ==============================================================================
+// Archivo: src/game/BulletTime/BulletTime.h
+// Tiempo bala (RF-007): barra de furia y cámara lenta. Mientras se mantiene la tecla y
+// queda furia, el mundo va al 25 % y la barra llena dura 4 s.
+// ==============================================================================
 #pragma once
 #include <algorithm>
 // RF-007: el juego va al 25 % y la barra llena dura 4 s de uso
