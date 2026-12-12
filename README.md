@@ -62,6 +62,8 @@ build\BRAWLINK.exe
 
 Ejemplo: `BRAWLINK.exe --level 4 --profile Renzo` va directo al jefe final.
 
+**Demo automática:** doble clic en `demo.bat`, elegir el nivel (1 a 4) y el personaje juega solo. Equivale a `BRAWLINK.exe --level N --demo` (como invitado, no guarda). Con `--profile Renzo` la victoria se guarda en la base de datos. Cómo funciona: ver [sección 10](#10-cómo-funcionan-las-mecánicas-principales), *Modo demo*.
+
 ---
 
 ## 2. Controles
@@ -401,6 +403,29 @@ Las versiones anteriores guardaban en `perfiles.txt` y `ranking.txt`. Al abrir e
 
 ---
 
+### Modo demo (autopiloto)
+
+No es un video: es el mismo juego con un "piloto automático" que aprieta **teclas virtuales**.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Opción `--demo` | `main()` en `src/main.cpp` | Pone `opt.autoplay = true` |
+| Teclado virtual | `Input::setVirtual()`, `virtualSet()`, `virtualRun()` en `src/core/Input/Input.h` | Si está activo, el juego lee estas teclas falsas en vez del teclado real |
+| Activación | `LevelScene::LevelScene()` → `g_.input().setVirtual(g_.options().autoplay)` | Enciende el modo virtual al entrar al nivel; `finish()` lo apaga |
+| Decisiones | `LevelScene::autopilot(dt)` en `src/scenes/LevelScene/LevelScene.cpp`, llamada al inicio de `LevelScene::update()` | 60 veces por segundo decide qué "tecla" apretar |
+
+Reglas de `autopilot()`:
+1. Si no tiene arma y hay una cerca, camina hacia ella y la recoge.
+2. Busca al enemigo más cercano y camina hacia él; si está lejos, corre.
+3. Si viene una bala: activa el tiempo bala y se agacha.
+4. Si el enemigo está en una plataforma alta: salta.
+5. Si el enemigo prepara un golpe: a veces bloquea. Contra Kage bloquea y solo ataca cuando el jefe está recuperándose o aturdido.
+6. En rango: golpe, golpe, golpe, patada (cada 0,17 s), formando combos.
+
+Mientras corre aparece "DEMO AUTOMÁTICA" abajo a la izquierda. El mismo modo, con `--shots` y `--quit-after`, se usa en `probar_y_capturar.bat` y `probar_bd.bat` para probar los niveles solos y sacar capturas.
+
+---
+
 ## 11. Funciones de raylib que usa el juego
 
 | Uso | Funciones | Dónde |
@@ -423,6 +448,7 @@ Las versiones anteriores guardaban en `perfiles.txt` y `ranking.txt`. Al abrir e
 |---|---|
 | `compilar_y_ejecutar.bat` | Busca CMake y el compilador, compila con CMake + MinGW y abre el juego; deja el detalle en `build_log.txt` |
 | `jugar.bat` | Abre `Codigo\build\BRAWLINK.exe` sin compilar |
+| `demo.bat` | Pregunta el nivel (1 a 4) y abre la demo automática (`--level N --demo`) |
 | `probar_bd.bat` | Compila, juega el nivel 1 en modo demo, abre el ranking y copia `brawlink.db` a `capturas\datos\` para revisarla |
 
 ---
@@ -431,5 +457,5 @@ Las versiones anteriores guardaban en `perfiles.txt` y `ranking.txt`. Al abrir e
 
 En la carpeta `Documentacion/`:
 
-- **BRAWLINK_Presentacion.pptx**: arquitectura, base de datos relacional (SQLite), vistas, código de conexión a la BD, conexión entre stacks, diagramas de flujo, demo, stack tecnológico, sprints y bugs.
+- **BRAWLINK_Presentacion.pptx**: 10 diapositivas, una por punto del examen: 1 arquitectura, 2 base de datos relacional (SQLite), 3 vistas terminadas, 4 código de conexión a la BD, 5 conexión entre stacks, 6 diagramas de flujo, 7 solución en vivo, 8 stack tecnológico, 9 sprints y 10 bugs y stoppers.
 - **AV2_Renzo_Antholveg.docx**: documento completo del proyecto (caso, requerimientos, arquitectura, datos, sprints, código, GitHub, seguridad, bugs y conclusiones).
