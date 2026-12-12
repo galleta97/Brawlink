@@ -8,7 +8,7 @@
 #include <vector>
 
 // Ranking local (RF-010). Solo entran victorias válidas de perfiles registrados (como vw_ranking).
-// Se guarda en ranking.txt (formato jugador|nivel|combo|segundos|puntaje|fecha).
+// Se guarda en la tabla partida de brawlink.db (SQLite); la vista vw_ranking la muestra con JOIN.
 // Una partida del ranking: jugador, nivel, combo máximo, duración, puntaje y fecha.
 struct RankEntry {
     std::string player;
@@ -24,6 +24,5 @@ public:
     void add(const RankEntry& e);
     std::vector<RankEntry> top(size_t n, bool weekly) const;   // semanal: desde el lunes de esta semana
 private:
-    void save() const;
     std::vector<RankEntry> entries_;
 };

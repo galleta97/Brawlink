@@ -7,10 +7,10 @@
 #include <string>
 
 // Perfiles y progreso (RF-001, RF-009).
-// Se guardan en perfiles.txt, en la carpeta de datos (formato nombre|nivel_max).
+// Se guardan en la tabla perfil de brawlink.db (SQLite), en la carpeta de datos.
 std::string dataDir();   // %APPDATA%\Brawlink en Windows, ./data en otros sistemas
 
-// Mapa nombre -> nivel máximo. load()/save() leen y escriben el archivo de perfiles.
+// Mapa nombre -> nivel máximo. load()/save() leen y escriben la tabla perfil (Storage.cpp).
 class Profiles {
 public:
     void load();

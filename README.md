@@ -1,6 +1,6 @@
 # BRAWLINK
 
-Juego de acción 2D tipo *stickman* para Windows, hecho en **C++17** con **raylib 5.5**.
+Juego de acción 2D tipo *stickman* para Windows, hecho en **C++17** con **raylib 5.5** y base de datos **SQLite 3**.
 Proyecto del curso Desarrollo de Software (UTP) · Responsable: Renzo Antholveg Matos · Versión **1.0** (11/12/2026).
 
 Este README explica **qué es cada cosa, de dónde sale, para qué sirve, cómo se une con lo demás y en qué parte del código se llama**.
@@ -17,7 +17,7 @@ Este README explica **qué es cada cosa, de dónde sale, para qué sirve, cómo 
 6. [Arquitectura: cómo se une todo](#6-arquitectura-cómo-se-une-todo)
 7. [Recorrido del código: desde `main()` hasta guardar una partida](#7-recorrido-del-código-desde-main-hasta-guardar-una-partida)
 8. [Módulo por módulo: qué hace, quién lo llama y qué llama](#8-módulo-por-módulo-qué-hace-quién-lo-llama-y-qué-llama)
-9. [Guardado de datos (no hay base de datos)](#9-guardado-de-datos-no-hay-base-de-datos)
+9. [Base de datos SQLite](#9-base-de-datos-sqlite)
 10. [Cómo funcionan las mecánicas principales](#10-cómo-funcionan-las-mecánicas-principales)
 11. [Funciones de raylib que usa el juego](#11-funciones-de-raylib-que-usa-el-juego)
 12. [Scripts `.bat`](#12-scripts-bat)
@@ -119,9 +119,10 @@ Cada nivel tiene **3 oleadas** (el 4 solo al jefe). Al empezar cada oleada nueva
 | **GLFW** | Librería de ventanas y teclado | Viene **dentro** de raylib | Crear la ventana y leer el teclado | Indirecto: `InitWindow()`, `IsKeyDown()` |
 | **OpenGL** | API de la tarjeta gráfica | Viene con Windows / el driver de video; raylib la usa | Dibujar en pantalla | Indirecto: `DrawLineEx()`, `DrawTexturePro()` |
 | **miniaudio** | Librería de audio | Viene **dentro** de raylib | Reproducir los sonidos | Indirecto: `InitAudioDevice()`, `PlaySound()` |
-| **CMake 4.4 + FetchContent** | Sistema de compilación | cmake.org (instalado con winget) | Descargar raylib, armar el proyecto y compilar | `Codigo/CMakeLists.txt` |
+| **CMake 4.4 + FetchContent** | Sistema de compilación | cmake.org (instalado con winget) | Descargar raylib y SQLite, armar el proyecto y compilar | `Codigo/CMakeLists.txt` |
 | **MinGW-w64 · GCC 16 (WinLibs)** | Compilador de C++ para Windows | winlibs.com (instalado con winget) | Convertir el código en `BRAWLINK.exe` | Lo llama CMake |
-| **`std::filesystem` y `std::fstream`** | Biblioteca estándar de C++17 | Viene con el compilador | Crear la carpeta de datos y leer/escribir `perfiles.txt` y `ranking.txt` | `src/data/Storage/Storage.cpp` |
+| **SQLite 3** | Base de datos relacional en un solo archivo, sin servidor | sqlite.org (dominio público). La **descarga CMake** al compilar (`sqlite3.c` + `sqlite3.h`) y se compila dentro del `.exe` | Guardar perfiles, niveles y partidas en `brawlink.db` | `#include <sqlite3.h>` en `src/data/Storage/Storage.cpp` |
+| **`std::filesystem`** | Biblioteca estándar de C++17 | Viene con el compilador | Crear la carpeta de datos `%APPDATA%\Brawlink` | `dataDir()` en `src/data/Storage/Storage.cpp` |
 | **Barlow Condensed** | Tipografía | Google Fonts (licencia SIL OFL) | Títulos, menús y HUD | `Codigo/assets/fonts/`, cargadas en `Assets::load()` |
 | **Git + GitHub** | Control de versiones | git-scm.com / github.com | Guardar el historial y publicar el proyecto | `subir_a_github.bat`, este repositorio |
 | **VS Code** | Editor | code.visualstudio.com | Escribir el código | — |
@@ -139,7 +140,7 @@ Brawlink/
 ├─ jugar.bat                 abre el último .exe compilado
 ├─ Documentacion/            presentación (PPT) y documento AV2
 └─ Codigo/
-   ├─ CMakeLists.txt         cómo se compila (descarga raylib)
+   ├─ CMakeLists.txt         cómo se compila (descarga raylib y SQLite)
    ├─ assets/fonts/          3 fuentes Barlow Condensed
    └─ src/                   una carpeta por clase (.h y .cpp juntos)
       ├─ main.cpp            punto de entrada
@@ -167,7 +168,7 @@ Brawlink/
       └─ data/               DATOS
          ├─ Profiles/        perfiles (nivel máximo)
          ├─ Ranking/         ranking de partidas
-         └─ Storage/         lectura y escritura de los .txt
+         └─ Storage/         conexión a SQLite (brawlink.db)
 ```
 
 ---
@@ -195,7 +196,7 @@ Brawlink/
 │      │                                                             │
 │      ▼                                                             │
 │  4. DATOS (data/)                                                  │
-│     Profiles · Ranking · Storage ──► perfiles.txt / ranking.txt    │
+│     Profiles · Ranking · Storage ──► SQLite ──► brawlink.db        │
 └───────────────┬────────────────────────────────────────────────────┘
                 │ dibuja, lee teclado, reproduce sonido
                 ▼
@@ -210,9 +211,10 @@ Brawlink/
 **Cómo se conectan las piezas al compilar** (`Codigo/CMakeLists.txt`):
 
 1. `FetchContent_Declare(raylib … GIT_TAG 5.5)` descarga raylib desde GitHub.
-2. `add_library(brawlink_core …)` compila `game/`, `data/` y `Assets` como librería y la **enlaza con raylib** (`target_link_libraries(brawlink_core PUBLIC raylib)`).
-3. `add_executable(BRAWLINK …)` compila `main.cpp`, `Game`, `Input` y `scenes/`, y se **enlaza con `brawlink_core`**.
-4. Al terminar, copia `assets/` junto al `.exe`.
+2. `FetchContent_Declare(sqlite3 URL https://www.sqlite.org/…/sqlite-amalgamation-….zip)` descarga SQLite y `add_library(sqlite3 STATIC sqlite3.c)` la compila como librería de C.
+3. `add_library(brawlink_core …)` compila `game/`, `data/` y `Assets` como librería y la **enlaza con raylib y SQLite** (`target_link_libraries(brawlink_core PUBLIC raylib sqlite3)`).
+4. `add_executable(BRAWLINK …)` compila `main.cpp`, `Game`, `Input` y `scenes/`, y se **enlaza con `brawlink_core`**.
+5. Al terminar, copia `assets/` junto al `.exe`.
 
 ---
 
@@ -222,7 +224,7 @@ Brawlink/
 |---|---|---|
 | 1 | Se leen las opciones (`--level`, `--demo`…) | `main()` en `src/main.cpp` |
 | 2 | Se abre la ventana 1280×720, el audio y se fijan 60 FPS | `main()`: `InitWindow()`, `InitAudioDevice()`, `SetTargetFPS(60)` |
-| 3 | Se crea `Game`: carga fuentes, sonidos, perfiles y ranking | `Game::Game()` → `Assets::load()`, `Profiles::load()`, `Ranking::load()` |
+| 3 | Se crea `Game`: carga fuentes, sonidos, perfiles y ranking. La primera consulta abre `brawlink.db` y crea las tablas si no existen | `Game::Game()` → `Assets::load()`, `Profiles::load()`, `Ranking::load()` → `db()` → `sqlite3_open()` |
 | 4 | Arranca el bucle principal | `Game::run()` |
 | 5 | En cada vuelta: leer teclado | `Game::run()` → `Input::poll()` |
 | 6 | Actualizar la escena activa a paso fijo de 1/60 s | `Game::run()` → `scenes_.top()->update(STEP)` |
@@ -232,7 +234,7 @@ Brawlink/
 | 10 | El nivel se arma | `LevelScene::LevelScene()` → `makeLevel(id)`; `LevelScene::onEnter()` → `Backdrop::build()` |
 | 11 | En cada paso del nivel | `LevelScene::update()` → `BulletTime::update()`, `Player::update()`, `Enemy::update()`, `resolvePlayerAttacks()`, `updateBullets()`, cámara y oleadas |
 | 12 | Al ganar o perder | `LevelScene::finish()` → `MatchValidator::valid()` → `Profiles::unlock()` y `Ranking::add()` → `ResultScene` |
-| 13 | Se escriben los archivos | `Profiles::save()` y `Ranking::save()` en `src/data/Storage/Storage.cpp` |
+| 13 | Se guarda en la base de datos | `Profiles::save()` (UPSERT en `perfil`) y `Ranking::add()` (INSERT en `partida`) en `src/data/Storage/Storage.cpp` |
 
 ---
 
@@ -283,56 +285,99 @@ Brawlink/
 |---|---|---|
 | `Profiles/Profiles.h` | Mapa nombre → nivel máximo; `create()`, `unlock()`, `levelMax()` | `Game::Game()`, `LoginScene::enter()`, `LevelScene::finish()`, `Game::levelMax()` |
 | `Ranking/Ranking.h` | Lista de partidas; `add()`, `top(n, semanal)` | `LevelScene::finish()`, `RankingScene::draw()` |
-| `Storage/Storage.cpp` | Implementa `load()` y `save()` de ambos con archivos de texto; `dataDir()` | Las clases anteriores |
+| `Storage/Storage.cpp` | Conexión a SQLite (`db()`), esquema SQL, consultas parametrizadas y migración de los `.txt` antiguos; implementa `load()`, `save()` y `add()`; `dataDir()` | Las clases anteriores |
 
 ---
 
-## 9. Guardado de datos (no hay base de datos)
+## 9. Base de datos SQLite
 
-El juego **no usa base de datos**. Todo se guarda en archivos de texto en:
-
-```
-C:\Users\<usuario>\AppData\Roaming\Brawlink\
-├─ perfiles.txt     nombre|nivel_max
-└─ ranking.txt      jugador|nivel|combo_max|segundos|puntaje|fecha
-```
-
-Ejemplo:
+El juego guarda todo en una **base de datos relacional SQLite**, en un solo archivo:
 
 ```
-perfiles.txt   →  Renzo|4
-ranking.txt    →  Renzo|2|7|34|12277|1797025142
+C:\Users\<usuario>\AppData\Roaming\Brawlink\brawlink.db
 ```
 
-**Relación:** `ranking.jugador` = `perfiles.nombre` → 1 perfil tiene N partidas. El invitado no se guarda.
+SQLite no necesita servidor ni instalación: CMake descarga su código (`sqlite3.c`) y se compila **dentro** de `BRAWLINK.exe`. La base se crea sola la primera vez que se abre el juego.
 
-**Cómo se lee y escribe** (`src/data/Storage/Storage.cpp`):
+### Diagrama entidad-relación
+
+```
+┌──────────────────────┐        ┌──────────────────────────┐        ┌──────────────────────┐
+│ perfil               │        │ partida                  │        │ nivel (catálogo)     │
+├──────────────────────┤        ├──────────────────────────┤        ├──────────────────────┤
+│ PK id_perfil INTEGER │1      N│ PK id_partida INTEGER    │N      1│ PK id_nivel INTEGER  │
+│ UQ nombre    TEXT    │───────<│ FK id_perfil  INTEGER    │>───────│    nombre       TEXT │
+│ FK nivel_max INTEGER │        │ FK id_nivel   INTEGER    │        │    puntaje_max  INT  │
+│    creado    TEXT    │        │    combo_max  INTEGER    │        │    segundos_min INT  │
+└──────────────────────┘        │    segundos   INTEGER    │        └──────────────────────┘
+                                │    puntaje    INTEGER    │
+                                │    fecha      INTEGER    │
+                                └──────────────────────────┘
+VIEW vw_ranking = partida ⋈ perfil ⋈ nivel, ordenada por nivel y puntaje
+```
+
+| Tabla | Qué guarda | Relaciones |
+|---|---|---|
+| `perfil` | Cada jugador y el nivel máximo que desbloqueó | 1 perfil → N partidas; `nivel_max` apunta a `nivel` |
+| `nivel` | Los 4 niveles con sus límites anti-trampa (`puntaje_max`, `segundos_min`) | 1 nivel → N partidas |
+| `partida` | Cada victoria válida: combo máximo, segundos, puntaje y fecha | `id_perfil` → `perfil`, `id_nivel` → `nivel` (con `ON DELETE CASCADE`) |
+| `vw_ranking` (vista) | El ranking listo para leer con nombres de jugador y nivel | Une las 3 tablas |
+
+Además hay un índice `idx_partida_ranking (id_nivel, puntaje DESC)` y las claves foráneas están activas (`PRAGMA foreign_keys = ON`).
+
+### Código de conexión (`src/data/Storage/Storage.cpp`)
 
 ```cpp
-std::string dataDir() {                       // crea %APPDATA%\Brawlink si no existe
-    fs::path dir = fs::path(std::getenv("APPDATA")) / "Brawlink";
-    fs::create_directories(dir);
-    return dir.string();
-}
-void Profiles::load() {                       // lee "nombre|nivel" línea por línea
-    std::ifstream in(profilesPath());
-    while (std::getline(in, line)) { auto bar = line.find('|'); ... }
-}
-void Ranking::save() const {                  // reescribe todo el archivo
-    std::ofstream out(rankingPath(), std::ios::trunc);
-    for (const auto& e : entries_) out << e.player << '|' << e.level << ... << '\n';
-}
+#include <sqlite3.h>
+
+// Una sola conexión para todo el juego: se abre al primer uso y se cierra al salir.
+struct Connection {
+    sqlite3* h = nullptr;
+    Connection() {
+        std::string path = (fs::path(dataDir()) / "brawlink.db").string();
+        if (sqlite3_open(path.c_str(), &h) != SQLITE_OK) { sqlite3_close(h); h = nullptr; return; }
+        sqlite3_exec(h, SCHEMA, nullptr, nullptr, &err);   // CREATE TABLE IF NOT EXISTS ...
+        migrateTxt(h);                                     // importa perfiles.txt / ranking.txt una vez
+    }
+    ~Connection() { if (h) sqlite3_close(h); }
+};
+sqlite3* db() { static Connection c; return c.h; }
+
+// Guardar una partida: consulta preparada con parámetros (?1 ... ?6), nunca texto armado a mano.
+Stmt st(h, "INSERT INTO partida(id_perfil, id_nivel, combo_max, segundos, puntaje, fecha) "
+           "SELECT id_perfil, ?2, ?3, ?4, ?5, ?6 FROM perfil WHERE nombre = ?1");
+st.text(1, e.player).integer(2, e.level).integer(3, e.comboMax)
+  .integer(4, e.seconds).integer(5, e.score).integer(6, e.when).run();
 ```
 
-**Cuándo se guarda:**
+- `Stmt` envuelve `sqlite3_prepare_v2`, `sqlite3_bind_*`, `sqlite3_step` y `sqlite3_finalize`.
+- `Profiles::save()` hace un **UPSERT** (`INSERT … ON CONFLICT(nombre) DO UPDATE`) dentro de una transacción.
+- `Ranking::load()` lee las partidas con un **JOIN** entre `partida` y `perfil`.
+- Si la base no se puede abrir, el juego sigue funcionando, solo que no guarda.
 
-| Momento | Función | Archivo |
+### Cuándo se lee y se guarda
+
+| Momento | Función | Tabla |
 |---|---|---|
-| Se crea un perfil nuevo | `LoginScene::enter()` → `Profiles::create()` → `save()` | perfiles.txt |
-| Se gana un nivel | `LevelScene::finish()` → `Profiles::unlock()` → `save()` | perfiles.txt |
-| Se gana un nivel con partida válida | `LevelScene::finish()` → `Ranking::add()` → `save()` | ranking.txt |
+| Se abre el juego | `Game::Game()` → `Profiles::load()` / `Ranking::load()` → `SELECT` | perfil, partida |
+| Se crea un perfil nuevo | `LoginScene::enter()` → `Profiles::create()` → `save()` → UPSERT | perfil |
+| Se gana un nivel | `LevelScene::finish()` → `Profiles::unlock()` → `save()` → UPSERT | perfil |
+| Se gana un nivel con partida válida | `LevelScene::finish()` → `Ranking::add()` → INSERT | partida |
 
-¿Por qué no una base de datos? El juego es local y sin internet y solo guarda dos tipos de dato; dos archivos de texto bastan y no hace falta instalar nada. Si en el futuro se agregan logros o configuración por perfil, se puede migrar a SQLite reemplazando solo `Storage.cpp`.
+El modo invitado no guarda nada. Las partidas que no pasan `MatchValidator` (puntaje imposible o tiempo demasiado corto) tampoco.
+
+### Ver la base de datos
+
+Abrir `brawlink.db` con **DB Browser for SQLite** (gratis) y ejecutar, por ejemplo:
+
+```sql
+SELECT * FROM vw_ranking;
+SELECT nombre, nivel_max FROM perfil;
+```
+
+### Migración desde la versión anterior
+
+Las versiones anteriores guardaban en `perfiles.txt` y `ranking.txt`. Al abrir el juego, si la base está vacía y esos archivos existen, `migrateTxt()` los copia a SQLite en una sola transacción. Los `.txt` no se borran.
 
 ---
 
@@ -378,6 +423,7 @@ void Ranking::save() const {                  // reescribe todo el archivo
 |---|---|
 | `compilar_y_ejecutar.bat` | Busca CMake y el compilador, compila con CMake + MinGW y abre el juego; deja el detalle en `build_log.txt` |
 | `jugar.bat` | Abre `Codigo\build\BRAWLINK.exe` sin compilar |
+| `probar_bd.bat` | Compila, juega el nivel 1 en modo demo, abre el ranking y copia `brawlink.db` a `capturas\datos\` para revisarla |
 
 ---
 
@@ -385,5 +431,5 @@ void Ranking::save() const {                  // reescribe todo el archivo
 
 En la carpeta `Documentacion/`:
 
-- **BRAWLINK_Presentacion.pptx**: arquitectura, estructura de guardado, vistas, código de almacenamiento, conexión entre stacks, diagramas de flujo, demo, stack tecnológico, sprints y bugs.
+- **BRAWLINK_Presentacion.pptx**: arquitectura, base de datos relacional (SQLite), vistas, código de conexión a la BD, conexión entre stacks, diagramas de flujo, demo, stack tecnológico, sprints y bugs.
 - **AV2_Renzo_Antholveg.docx**: documento completo del proyecto (caso, requerimientos, arquitectura, datos, sprints, código, GitHub, seguridad, bugs y conclusiones).
